@@ -21,9 +21,9 @@ on:
         required: false
         default: 'e3'
       build_target:
-        description: "编译目标:recoveryimage / bootimage,前面可以加 adbd"
+        description: "编译目标: recoveryimage（可同时构建 bootimage）"
         required: true
-        default: 'adbd recoveryimage'
+        default: 'recoveryimage'
       build_variant:
         description: "lunch 变体"
         required: true
@@ -212,6 +212,13 @@ jobs:
           fi
 
           read -ra targets <<< "$BUILD_TARGET"
+          printf 'Build targets:'
+          printf ' %s' "${targets[@]}"
+          printf '\n'
+          case " ${targets[*]} " in
+            *" recoveryimage "*) ;;
+            *) echo "::error::BUILD_TARGET must include recoveryimage (got: $BUILD_TARGET)"; exit 1 ;;
+          esac
           if ! mka "${targets[@]}"; then
             echo "::error::build failed - see logs above"
             exit 1
