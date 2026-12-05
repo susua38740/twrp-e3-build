@@ -1,0 +1,2 @@
+# USB is managed by init.recovery.qcom.rc through configfs/FunctionFS.
+# The legacy /sys/class/android_usb/android0 interface is absent on this device.

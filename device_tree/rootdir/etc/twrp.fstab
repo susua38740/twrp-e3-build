@@ -1,0 +1,22 @@
+# TWRP 3.7.1_12 fstab for Meizu E3 (M1851Q / sdm660)
+# TWRP legacy format: <mount point> <fs type> <primary block> [alternate block] flags=...
+# Fixed eMMC mappings confirmed from the live E3 partition report.
+# Keep Android first-stage mounting in rootdir/etc/fstab.qcom; this file is
+# compiled as /etc/recovery.fstab and parsed by TWRP only.
+
+/system        ext4  /dev/block/mmcblk0p8   flags=display="System";backup=1;wipeingui=1;canbewiped=1;fsflags="ro,barrier=1"
+/vendor        ext4  /dev/block/mmcblk0p17  flags=display="Vendor";backup=1;wipeingui=1;canbewiped=1;fsflags="ro,barrier=1"
+/cache         f2fs  /dev/block/mmcblk0p9   flags=display="Cache";backup=1;wipeingui=1;canbewiped=1;fsflags="nosuid,nodev,noatime,background_gc=off,fsync_mode=nobarrier"
+/data          f2fs  /dev/block/mmcblk0p52  flags=display="Data";backup=1;wipeingui=1;canbewiped=1;fsflags="nosuid,nodev,noatime,background_gc=off,fsync_mode=nobarrier"
+/mnt/vendor/persist ext4 /dev/block/mmcblk0p42 flags=display="Persist";backup=1;wipeingui=0;canbewiped=0;fsflags="nosuid,nodev,noatime,barrier=1"
+/misc          emmc  /dev/block/mmcblk0p43  flags=display="Misc";wipeingui=0;canbewiped=0
+
+# Image partitions: retain backup and flash-image support.
+/boot          emmc  /dev/block/mmcblk0p7   flags=display="Boot";backup=1;flashimg
+/recovery      emmc  /dev/block/mmcblk0p10  flags=display="Recovery";backup=1;flashimg
+/system_image  emmc  /dev/block/mmcblk0p8   flags=display="System Image";backup=1;flashimg
+/vendor_image  emmc  /dev/block/mmcblk0p17  flags=display="Vendor Image";backup=1;flashimg
+
+# Removable media is selectable for install/backup, but hidden from wipe lists.
+/external_sd   auto  /dev/block/mmcblk1p1 /dev/block/mmcblk1 flags=display="Micro SDcard";storage;removable;wipeingui=0;canbewiped=0;fsflags="utf8"
+/usb_otg       auto  /dev/block/sda1      /dev/block/sda      flags=display="USB-OTG";storage;removable;wipeingui=0;canbewiped=0;fsflags="utf8"

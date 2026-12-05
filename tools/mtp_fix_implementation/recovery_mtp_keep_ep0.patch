@@ -1,0 +1,47 @@
+--- a/mtp/ffs/MtpFfsHandle.cpp
++++ b/mtp/ffs/MtpFfsHandle.cpp
+@@ -71,7 +71,7 @@
+ 	}
+ }
+ 
+-MtpFfsHandle::MtpFfsHandle(int controlFd) {
++MtpFfsHandle::MtpFfsHandle(int controlFd) : mCtx(0) {
+ 	mControl.reset(controlFd);
+ 	mBatchCancel = android::base::GetBoolProperty("sys.usb.mtp.batchcancel", false);
+ }
+@@ -297,9 +297,14 @@
+ }
+ 
+ void MtpFfsHandle::close() {
+-	io_destroy(mCtx);
++	// E3_MTP_KEEP_EP0_V1: retry data endpoints without unregistering the gadget.
++	if (mCtx != 0) {
++		io_destroy(mCtx);
++		mCtx = 0;
++	}
+ 	closeEndpoints();
+-	closeConfig();
++	mEventFd.reset();
++	// mControl owns ep0; unique_fd releases it when the handle is destroyed.
+ }
+ 
+ int MtpFfsHandle::waitEvents(__attribute__((unused)) struct io_buffer *buf, int min_events, struct io_event *events,
+--- a/mtp/ffs/MtpServer.cpp
++++ b/mtp/ffs/MtpServer.cpp
+@@ -168,15 +168,7 @@
+ 	if (mHandle->start(mPtp)) {
+ 		MTPE("Failed to start usb driver!\n");
+ 		mHandle->close();
+-        int controlFd = open(FFS_MTP_EP0, O_RDWR);
+-        bool ffs_ok = access(FFS_MTP_EP0, W_OK) == 0;
+-        if (ffs_ok) {
+-            bool aio_compat = android::base::GetBoolProperty("sys.usb.ffs.aio_compat", false);
+-            mHandle = aio_compat ? new MtpFfsCompatHandle(controlFd) : new MtpFfsHandle(controlFd);
+-            mHandle->writeDescriptors(mPtp);
+-        } else {
+-            mHandle = new MtpDevHandle(controlFd);
+-        }
++		// E3_MTP_KEEP_EP0_V1: the outer loop retries this same handle.
+ 		return;
+ 	}
+ 

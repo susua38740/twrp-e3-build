@@ -1,0 +1,27 @@
+# Recovery fstab for Meizu E3 (M1851Q, sdm660)
+# Verified live block links are under /dev/block/by-name; there is no
+# /dev/block/bootdevice directory in this recovery image.
+
+/dev/block/by-name/system                                /system              ext4    ro,barrier=1                                                                                    wait
+/dev/block/by-name/vendor                                /vendor              ext4    ro,barrier=1                                                                                    wait
+/dev/block/by-name/userdata                              /data                f2fs    nosuid,nodev,noatime,background_gc=off,fsync_mode=nobarrier                                     wait,check,fileencryption=ice,quota
+/dev/block/by-name/userdata                              /data                ext4    nosuid,nodev,barrier=1,noauto_da_alloc,noatime,lazytime,errors=panic                            wait,check,fileencryption=ice,quota
+/dev/block/by-name/misc                                  /misc                emmc    defaults                                                                                        defaults
+/dev/block/by-name/modem                                 /vendor/firmware_mnt vfat    ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0    wait
+/dev/block/by-name/bluetooth                             /vendor/bt_firmware  vfat    ro,shortname=lower,uid=1002,gid=3002,dmask=227,fmask=337,context=u:object_r:bt_firmware_file:s0 wait
+/dev/block/by-name/dsp                                   /vendor/dsp          ext4    ro,nosuid,nodev,barrier=1                                                                       wait
+/dev/block/by-name/cache                                 /cache               f2fs    nosuid,nodev,noatime,background_gc=off,fsync_mode=nobarrier                                     wait,quota
+/dev/block/by-name/cache                                 /cache               ext4    nosuid,nodev,noatime,barrier=1                                                                  wait
+/dev/block/by-name/persist                               /mnt/vendor/persist  ext4    nosuid,nodev,barrier=1,noatime                                                                  wait,check
+
+# Image partitions: these entries enable backup/flash-image handling in TWRP.
+/boot          emmc /dev/block/by-name/boot     flags=display="Boot";backup=1;flashimg
+/recovery      emmc /dev/block/by-name/recovery flags=display="Recovery";backup=1;flashimg
+/system_image  emmc /dev/block/by-name/system   flags=display="System Image";backup=1;flashimg
+/vendor_image  emmc /dev/block/by-name/vendor   flags=display="Vendor Image";backup=1;flashimg
+
+# Explicit removable storage entries avoid the unusable auto -> /auto0 entry.
+# They remain selectable as install/backup storage but are omitted from the
+# Advanced Wipe list (no wipeingui flag).
+/usb_otg    auto /dev/block/sda1      /dev/block/sda      flags=display="USB-OTG";storage;removable;fsflags="utf8"
+/external_sd auto /dev/block/mmcblk1p1 /dev/block/mmcblk1 flags=display="Micro SDcard";storage;removable;fsflags="utf8"

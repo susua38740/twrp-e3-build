@@ -1,0 +1,41 @@
+{
+  "revision": "5c3d206a5eeb3d446bcda8248a405a4b278bab5c",
+  "files": {
+    "mtp/ffs/MtpFfsHandle.cpp": {
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpFfsHandle.cpp",
+      "git_blob_sha1": "a46cf1f2d77cf1ec00de1e05ba7929008f3502ad",
+      "sha256": "45b983e4e96efbec21177881ce678bb70a35cf72f4b96a3fb448c8f2ebe4e1f7",
+      "bytes": 19388
+    },
+    "mtp/ffs/MtpServer.cpp": {
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpServer.cpp",
+      "git_blob_sha1": "2a9e305769d57e055b6a92be1b84128ec25d4dae",
+      "sha256": "08d16772b9463923e196a7a6fd73fe41aff2f75bc286bf66b32c16783057f141",
+      "bytes": 45815
+    },
+    "mtp/ffs/MtpFfsHandle.h": {
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpFfsHandle.h",
+      "git_blob_sha1": "8c3725ec3071f8735a1c08770fa11ea8eaf53dd7",
+      "sha256": "c26c36b10b99ed189c8f985ccfd630e332f063cc669076da01a2dab707c010d2",
+      "bytes": 3550
+    },
+    "mtp/ffs/MtpFfsCompatHandle.h": {
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpFfsCompatHandle.h",
+      "git_blob_sha1": "6f47e60cb3a07d48adb29e2abee12b4c4d5c1696",
+      "sha256": "aab8f4f3bdda841194d1e0d29cfbe52e33994ce770f7d1edb0393df67aa19967",
+      "bytes": 1497
+    },
+    "mtp/ffs/MtpFfsCompatHandle.cpp": {
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpFfsCompatHandle.cpp",
+      "git_blob_sha1": "4027d601ca1175d11bd41585a0d381a367792bcf",
+      "sha256": "72e2f6e07ec5af9220ae038bc2d2c9b990af225eac8bcdfae9505ca617c29e5e",
+      "bytes": 9357
+    },
+    "mtp/ffs/MtpDevHandle.cpp": {
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpDevHandle.cpp",
+      "git_blob_sha1": "e22ba55b2f7004a2aa660aaf0753a72fdcc3329f",
+      "sha256": "eb96b18208bc0e34a7b19d4a2c48a92e05e7d50b12ed0d18d4742ea79f516249",
+      "bytes": 1953
+    }
+  }
+}
