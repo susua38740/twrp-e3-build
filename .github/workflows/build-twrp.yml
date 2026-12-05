@@ -129,7 +129,7 @@ jobs:
             echo "::error::bootable/recovery checkout not found"
             exit 1
           fi
-          git -C "$recovery" fetch --depth=1 origin "$RECOVERY_REVISION"
+          git -C "$recovery" fetch --depth=1 https://github.com/TeamWin/android_bootable_recovery.git "$RECOVERY_REVISION"
           git -C "$recovery" checkout --detach "$RECOVERY_REVISION"
           python3 "$GITHUB_WORKSPACE/tools/mtp_fix_implementation/apply_recovery_patches.py" --recovery-root "$recovery" --check --json
           python3 "$GITHUB_WORKSPACE/tools/mtp_fix_implementation/apply_recovery_patches.py" --recovery-root "$recovery" --apply --json
