@@ -57,13 +57,19 @@ static bool MissingLink(const char* name) {
 }
 
 static bool HasLink(const char* name, const char* function) {
-	char target[256];
 	const std::string path = std::string(kGadget) + "configs/b.1/" + name;
-	const ssize_t length = readlink(path.c_str(), target, sizeof(target) - 1);
-	if (length < 0)
+	const std::string expected = std::string(kGadget) + "functions/" + function;
+	struct stat st;
+	if (lstat(path.c_str(), &st) != 0 || !S_ISLNK(st.st_mode))
 		return false;
-	target[length] = '\0';
-	return target == std::string(kGadget) + "functions/" + function;
+	// configfs emits relative targets; compare existing canonical objects, not text.
+	char* actual_target = realpath(path.c_str(), nullptr);
+	char* expected_target = realpath(expected.c_str(), nullptr);
+	const bool matches = actual_target && expected_target &&
+		strcmp(actual_target, expected_target) == 0;
+	free(actual_target);
+	free(expected_target);
+	return matches;
 }
 
 static bool ReadUdc(std::string* udc) {

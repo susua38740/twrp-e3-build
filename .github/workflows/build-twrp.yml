@@ -124,6 +124,7 @@ jobs:
       - name: Verify MTP patcher and pin recovery source
         run: |
           python3 "$GITHUB_WORKSPACE/tools/check_e3_gui_usb.py" --repo-root "$GITHUB_WORKSPACE"
+          python3 "$GITHUB_WORKSPACE/tools/test_check_e3_gui_usb.py"
           python3 "$GITHUB_WORKSPACE/tools/mtp_fix_implementation/tests/test_apply_recovery_patches.py"
           python3 -m unittest discover -s "$GITHUB_WORKSPACE/tools/mtp_toggle_implementation/tests" -p 'test_*.py' -v
           recovery="$TWRP_DIR/bootable/recovery"

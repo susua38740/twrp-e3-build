@@ -9,6 +9,8 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <set>
+#include <stdlib.h>
 #include <signal.h>
 #include <string>
 #include <sys/stat.h>
@@ -19,6 +21,11 @@
 
 static std::map<std::string, std::string> props;
 static std::map<std::string, std::string> links;
+static std::set<std::string> function_dirs;
+static std::set<std::string> non_symlinks;
+static bool relative_links = false;
+static int none_requests = 0;
+static int adb_requests = 0;
 static std::vector<int> closed;
 static std::vector<pid_t> killed;
 static std::vector<pid_t> waited;
@@ -67,8 +74,10 @@ static int fake_usleep(useconds_t) {
             props["init.svc.adbd"] = "running";
             props["sys.usb.state"] = "mtp,adb";
             udc = props["sys.usb.controller"];
-            links["f1"] = "/config/usb_gadget/g1/functions/ffs.adb";
-            links["f2"] = "/config/usb_gadget/g1/functions/ffs.mtp";
+            links["f1"] = relative_links ? "../../../../usb_gadget/g1/functions/ffs.adb" :
+                "/config/usb_gadget/g1/functions/ffs.adb";
+            links["f2"] = relative_links ? "../../../../usb_gadget/g1/functions/ffs.mtp" :
+                "/config/usb_gadget/g1/functions/ffs.mtp";
         } else if (fake_mode == 2) {
             props["sys.usb.e3.mtp_start_status"] = "descriptor_error";
         } else if (fake_mode == 3) {
@@ -84,16 +93,36 @@ static int fake_usleep(useconds_t) {
 static int fake_lstat(const char* path, struct stat* st) {
     const std::string name = std::string(path).substr(std::string(path).rfind('/') + 1);
     if (!links.count(name)) { errno = ENOENT; return -1; }
-    st->st_mode = S_IFLNK;
+    st->st_mode = non_symlinks.count(name) ? S_IFDIR : S_IFLNK;
     return 0;
 }
-static ssize_t fake_readlink(const char* path, char* target, size_t capacity) {
-    const std::string name = std::string(path).substr(std::string(path).rfind('/') + 1);
-    if (!links.count(name)) { errno = ENOENT; return -1; }
-    const std::string value = links[name];
-    const size_t size = value.size() < capacity ? value.size() : capacity;
-    memcpy(target, value.data(), size);
-    return static_cast<ssize_t>(size);
+static char* fake_realpath(const char* path, char* resolved) {
+    assert(resolved == nullptr);
+    std::string input(path);
+    const auto slash = input.rfind('/');
+    const std::string name = input.substr(slash + 1);
+    if (name == "f1" || name == "f2") {
+        if (!links.count(name)) { errno = ENOENT; return nullptr; }
+        const std::string target = links[name];
+        input = !target.empty() && target[0] == '/' ? target : input.substr(0, slash + 1) + target;
+    }
+    std::vector<std::string> components;
+    size_t start = 0;
+    while (start < input.size()) {
+        const size_t end = input.find('/', start);
+        const std::string part = input.substr(start, end == std::string::npos ? end : end - start);
+        if (part == "..") {
+            if (!components.empty()) components.pop_back();
+        } else if (!part.empty() && part != ".") {
+            components.push_back(part);
+        }
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    std::string canonical;
+    for (const auto& part : components) canonical += "/" + part;
+    if (!function_dirs.count(canonical)) { errno = ENOENT; return nullptr; }
+    return strdup(canonical.c_str());
 }
 static pid_t fake_waitpid(pid_t pid, int* status, int flags) {
     assert(pid > 0 && flags == WNOHANG);
@@ -164,6 +193,7 @@ static int property_set(const char* name, const char* value) {
         props["sys.usb.e3.rescue"] = "1";
     if (key == "sys.usb.e3.teardown_gen") requested_generation = text;
     if (key == "sys.usb.config" && text == "none") {
+        ++none_requests;
         if (!fail_udc) udc.clear();
         if (!fail_stop) {
             props["init.svc.adbd"] = "stopped";
@@ -179,11 +209,13 @@ static int property_set(const char* name, const char* value) {
         props["sys.usb.e3.teardown_req"] = "0";
     }
     if (key == "sys.usb.config" && text == "adb") {
+        ++adb_requests;
         props["init.svc.adbd"] = "running";
         props["sys.usb.ffs.ready"] = "1";
         props["sys.usb.state"] = "adb";
         udc = props["sys.usb.controller"];
-        links["f1"] = "/config/usb_gadget/g1/functions/ffs.adb";
+        links["f1"] = relative_links ? "../../../../usb_gadget/g1/functions/ffs.adb" :
+            "/config/usb_gadget/g1/functions/ffs.adb";
     }
     return 0;
 }
@@ -215,7 +247,7 @@ public:
 #define close fake_close
 #define usleep fake_usleep
 #define lstat fake_lstat
-#define readlink fake_readlink
+#define realpath fake_realpath
 #define waitpid fake_waitpid
 #define kill fake_kill
 #define pipe fake_pipe
@@ -237,6 +269,8 @@ bool TWPartitionManager::Disable_MTP() {
 
 static void reset() {
     props.clear(); links.clear(); closed.clear(); killed.clear(); waited.clear();
+    function_dirs = {"/config/usb_gadget/g1/functions/ffs.adb", "/config/usb_gadget/g1/functions/ffs.mtp"};
+    non_symlinks.clear(); relative_links = false; none_requests = adb_requests = 0;
     wait_results.clear(); kill_errors.clear(); udc.clear();
     stall_ack = fail_udc = fail_stop = pipe_error = child_exists = false;
     fake_mode = 0; storage_calls = 0; clock_ticks = 0; fork_result = 222;
@@ -355,6 +389,54 @@ static void run_tests() {
     const auto cancelled_gen = requested_generation;
     assert(!manager.Enable_MTP() && !manager.Disable_MTP());
     assert(requested_generation == cancelled_gen && properties_after_rescue == 0);
+
+    reset();
+    links["f1"] = "/config/usb_gadget/g1/functions/ffs.adb";
+    assert(e3_usb::HasLink("f1", "ffs.adb"));
+    links["f1"] = "../../../../usb_gadget/g1/functions/ffs.adb";
+    links["f2"] = "../../../../usb_gadget/g1/functions/ffs.mtp";
+    assert(e3_usb::HasLink("f1", "ffs.adb"));
+    assert(e3_usb::HasLink("f2", "ffs.mtp"));
+    links["f1"] = "/config/usb_gadget/g1/functions/ffs.mtp";
+    assert(!e3_usb::HasLink("f1", "ffs.adb"));
+    function_dirs.insert("/config/usb_gadget/g2/functions/ffs.adb");
+    links["f1"] = "/config/usb_gadget/g2/functions/ffs.adb";
+    assert(!e3_usb::HasLink("f1", "ffs.adb"));
+    function_dirs.insert("/config/usb_gadget/g1/functions/ffs.adb.extra");
+    links["f1"] = "/config/usb_gadget/g1/functions/ffs.adb.extra";
+    assert(!e3_usb::HasLink("f1", "ffs.adb"));
+    links["f1"] = "../../../../usb_gadget/g1/functions/missing";
+    assert(!e3_usb::HasLink("f1", "ffs.adb"));
+    links["f1"] = "../../../../usb_gadget/g1/functions/ffs.adb";
+    function_dirs.erase("/config/usb_gadget/g1/functions/ffs.adb");
+    assert(!e3_usb::HasLink("f1", "ffs.adb"));
+    reset();
+    links["f1"] = "/config/usb_gadget/g1/functions/ffs.adb";
+    non_symlinks.insert("f1");
+    assert(!e3_usb::HasLink("f1", "ffs.adb"));
+    links.erase("f1");
+    assert(!e3_usb::HasLink("f1", "ffs.adb"));
+
+    reset(); relative_links = true; fake_mode = 1;
+    manager = TWPartitionManager();
+    assert(manager.Enable_MTP());
+    assert(manager.Disable_MTP());
+    assert(e3_usb::UsbReady(false));
+    assert(props["sys.usb.e3.transition"] == "idle");
+
+    // The real coldboot caller tries Enable once, then Disable once on failure.
+    reset(); relative_links = true; fake_mode = 3;
+    manager = TWPartitionManager();
+    if (!manager.Enable_MTP())
+        assert(manager.Disable_MTP());
+    assert(fork_calls == 1 && none_requests == 3 && adb_requests == 2);
+    assert(manager.mtppid == 0 && manager.mtp_write_fd == -1 && DataManager::enabled == 0);
+    assert(e3_usb::UsbReady(false) && props["sys.usb.e3.transition"] == "idle");
+    assert(clock_ticks < 20000);
+    const int stable_none = none_requests, stable_adb = adb_requests;
+    for (int sample = 0; sample < 100; ++sample)
+        assert(e3_usb::UsbReady(false));
+    assert(none_requests == stable_none && adb_requests == stable_adb);
 }
 int main() {
     run_tests();

@@ -1,4 +1,6 @@
-# E3 MTP 启停候选补丁（未编译、未做真机验收）
+# E3 MTP 启停候选补丁（硬件反馈修订，待重新编译验收）
+
+首轮云构建 run `47627467717` 已完成 Android 编译、镜像来源/内容复核和仅 recovery p10 写入。首启 MTP 未通过：设备侧在 `ffs.mtp` 实例建立前挂载 FunctionFS，本内核实际返回 `No such file or directory`；另外 configfs `readlink` 返回相对路径，旧 `HasLink` 的绝对文本比较使已恢复的 ADB-only 仍被误判超时。当前修订在设备 fs mount 前创建实例，`HasLink` 先确认 symlink，再比较 actual/expected 两个成功 `realpath` 的规范目标。错误 function/gadget、悬空目标、非 symlink 均不通过。修订版云镜像与连续启停真机验收待完成。
 
 本目录独立于 `../mtp_fix_implementation`。旧 ep0 工具及其 fixtures 保持原样；本工具保留其 `E3_MTP_KEEP_EP0_V1` 改动，并追加有限的 E3 USB 启停候选。默认只预检，零源码写入；`--apply` 才写 recovery 源码。
 
@@ -23,7 +25,7 @@
 ## 设备 rc 配合契约
 
 1. E3 的 `on init` 固定 `setprop sys.usb.e3.lifecycle 1`；其他设备不设置或设置 0 时，C++ 继续原路径。`sys.usb.configfs` 仍需为 1。此 opt-in 在一次 recovery 启动中保持固定。
-2. ffs.mtp 在启动期挂载一次；`config=mtp,adb` 不重复 mount。保持当前已验证的控制器、FunctionFS 名称/权限。
+2. ffs.mtp 在启动期挂载一次；必须在同一个 fs 动作内先创建 `/config/usb_gadget/g1/functions/ffs.mtp`，再 mount FunctionFS。`config=mtp,adb` 不重复 mount。保持当前已验证的控制器、FunctionFS 名称/权限。
 3. 删除设备 qcom 中独立 `config=none` 清理，避免在通用完成应答后再迟到删链接。通用 none 对所有 direct-none 调用者继续生效，未把 sideload/fastboot 等旧调用者 gate 掉。
 4. E3 的 `config=mtp,adb && configfs=1 && lifecycle=1` 动作创建 ffs.mtp function 并启动 adbd；不能让 ADB 的启动再依赖 MTP 描述符成功。
 5. 唯一最终 MTP 绑定动作同时要求 `adb.ready=1 && mtp.ready=1 && config=mtp,adb && configfs=1 && lifecycle=1`，在同一动作中创建 f1/f2、设置 PID/configuration、绑定 UDC、写 state。
@@ -102,8 +104,8 @@ python3 -B -m unittest discover -s tools/mtp_toggle_implementation/tests -v
 
 ## 本地验证
 
-当前 44 项测试通过，其中一项在精确名称 `Ubuntu2004` 的 WSL 中用 g++ 9.4、`-std=c++14 -Wall -Wextra -Werror` 编译并执行 host stub。该 stub 插入原始固定 forkserver、新增 helper/Enable/Disable，只有 clock 改为确定性假时钟，所有属性、端点和 PID 均为 fake；覆盖 fork 失败/子分支退出、精确 PID、EINTR、kill 错误/退出超时、启动错误/子退出、重复启停、预先 rescue、busy 发布瞬间接管、Wait 中取消和后续调用 guard。它不构建 Android/recovery，也不验证 Android 库链接或真实内核端点。
+当前 45 项测试通过，其中一项在精确名称 `Ubuntu2004` 的 WSL 中用 g++ 9.4、`-std=c++14 -Wall -Wextra -Werror` 编译并执行 host stub。新增真实 POSIX 临时目录测试，编译精确 HasLink 函数，覆盖绝对链接、两种相对链接、错误 function/gadget、悬空目标和普通目录；host stub 同时覆盖相对链接完整启停及冷启动一次 Enable 失败后一次 Disable 的有限回退计数。该 stub 插入原始固定 forkserver、新增 helper/Enable/Disable，只有 clock 改为确定性假时钟，所有属性、端点和 PID 均为 fake；覆盖 fork 失败/子分支退出、精确 PID、EINTR、kill 错误/退出超时、启动错误/子退出、重复启停、预先 rescue、busy 发布瞬间接管、Wait 中取消和后续调用 guard。它不构建 Android/recovery，也不验证 Android 库链接或真实内核端点。
 
 其他测试覆盖十一文件固定 blob、五文件改动范围、LF/CRLF、幂等/mtime、旧 ep0 完整/部分共存、标记伪造/篡改/任意漂移/缺文件/符号链接、预检并发、第二文件写失败回滚和并发保留、CLI 默认零写入/显式 apply、descriptor/start 状态位置、UI 成功门槛、init 队列屏障/错误/超时/重复触发。
 
-本地 `--check --json` 对指定 reference 完整十一输入通过，`source_files_written=0`。测试的 apply 和 host stub 源码/二进制仅在本目录内临时副本执行并自动清理。本轮没有执行 Android/recovery 构建、ADB/fastboot、手机操作、提交、推送或云编译；测试通过不代表 recovery 编译或启停已在手机通过。
+本地 `--check --json` 对指定 reference 完整十一输入通过，`source_files_written=0`。测试的 apply 和 host stub 源码/二进制仅在本目录内临时副本执行并自动清理。此处本地回归本身不访问手机、不触发 Android 构建或发布；首轮 Android 编译与真机失败现场见开头，当前修订仍待独立新镜像验收。

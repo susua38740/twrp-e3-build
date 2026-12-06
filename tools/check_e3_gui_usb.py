@@ -329,6 +329,11 @@ def check_usb(actions, name, audit):
         set(mounts[0][0].terms) == {"fs", "property:sys.usb.configfs=1"} and
         len(mounts[0][0].terms) == 2,
         "MTP FunctionFS must mount exactly once, only in the configfs fs action", mounts)
+    instances = occurrences(lambda args: args == ("mkdir", USB + "/functions/ffs.mtp"))
+    before_mount = [(a, c) for a, c in instances if len(mounts) == 1 and
+                    a is mounts[0][0] and c.line < mounts[0][1].line]
+    add("usb.mtp_instance_before_mount", len(before_mount) == 1,
+        "The startup action must create ffs.mtp before mounting its FunctionFS", before_mount)
     unmounts = occurrences(lambda args: len(args) >= 2 and
                           args[0] in {"umount", "unmount"} and MTP in args[1:])
     add("usb.no_mtp_remount_cleanup", not unmounts,
