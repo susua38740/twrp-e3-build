@@ -1,0 +1,6 @@
+# Android fs_mgr fstab v2 for Meizu E3 recovery.
+# TWRP mounts are defined separately in /etc/twrp.fstab (legacy format).
+# init/libbootloader_message use this entry to read and write the BCB.
+# The eMMC mapping is verified on M1851Q: misc -> mmcblk0p43 (1 MiB).
+# <block device>             <mount point> <type> <mount flags> <fs_mgr flags>
+/dev/block/mmcblk0p43        /misc         emmc   defaults      defaults

@@ -1,8 +1,8 @@
 # TWRP 3.7.1_12 fstab for Meizu E3 (M1851Q / sdm660)
 # TWRP legacy format: <mount point> <fs type> <primary block> [alternate block] flags=...
 # Fixed eMMC mappings confirmed from the live E3 partition report.
-# Keep Android first-stage mounting in rootdir/etc/fstab.qcom; this file is
-# compiled as /etc/recovery.fstab and parsed by TWRP only.
+# Installed at /system/etc/twrp.fstab, which TWRP reads before recovery.fstab.
+# Android init uses the separate v2 /etc/recovery.fstab to locate /misc.
 
 /system        ext4  /dev/block/mmcblk0p8   flags=display="System";backup=1;wipeingui=1;canbewiped=1;fsflags="ro,barrier=1"
 /vendor        ext4  /dev/block/mmcblk0p17  flags=display="Vendor";backup=1;wipeingui=1;canbewiped=1;fsflags="ro,barrier=1"

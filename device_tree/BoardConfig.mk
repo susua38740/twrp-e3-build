@@ -41,7 +41,9 @@ TARGET_USERIMAGES_USE_F2FS := true
 TARGET_USES_MKE2FS := true
 
 # Recovery
-TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/rootdir/etc/twrp.fstab
+# init/libbootloader_message require Android fstab v2 at /etc/recovery.fstab.
+# TWRP reads its independent legacy /etc/twrp.fstab from recovery/root/system/etc.
+TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/rootdir/etc/recovery.fstab
 TW_SKIP_ADDITIONAL_FSTAB := true
 TARGET_RECOVERY_DEVICE_DIRS += $(DEVICE_PATH)
 TARGET_RECOVERY_PIXEL_FORMAT := "RGBX_8888"
