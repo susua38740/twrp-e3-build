@@ -1,0 +1,26 @@
+{
+  "repository": "platform/system/core",
+  "tag": "android-12.1.0_r4",
+  "revision": "dcd1f1aae4eee33c8556018558c82f69e2e0a5f2",
+  "role": "semantic_reference_only; actual cloud init revision and device runtime not verified",
+  "files": {
+    "property_service.cpp": {
+      "url": "https://raw.githubusercontent.com/aosp-mirror/platform_system_core/dcd1f1aae4eee33c8556018558c82f69e2e0a5f2/init/property_service.cpp",
+      "bytes": 51161,
+      "sha256": "68920fdd0485a5adaeabea5102b4af6002603088788ad4c81397aac4737b74ae",
+      "git_blob_sha1": "2d67bf5d77229555db11042fee531f5e0a621a03"
+    },
+    "action_manager.cpp": {
+      "url": "https://raw.githubusercontent.com/aosp-mirror/platform_system_core/dcd1f1aae4eee33c8556018558c82f69e2e0a5f2/init/action_manager.cpp",
+      "bytes": 4311,
+      "sha256": "d58d307c5e678330e842e3da146c8f39ee014954f5656a69508b1bc14e184048",
+      "git_blob_sha1": "b45f5cd1871e112044387e9cfefeb7dc7deaee71"
+    },
+    "action.cpp": {
+      "url": "https://raw.githubusercontent.com/aosp-mirror/platform_system_core/dcd1f1aae4eee33c8556018558c82f69e2e0a5f2/init/action.cpp",
+      "bytes": 8291,
+      "sha256": "b6cc0ec31588207f510078f03764b9de9664988ff3b543d1671c4d45118e1203",
+      "git_blob_sha1": "1e998aeeb75bb3482e162dbfc483e078c070cd40"
+    }
+  }
+}

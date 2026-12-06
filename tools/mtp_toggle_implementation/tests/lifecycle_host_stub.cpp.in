@@ -1,0 +1,363 @@
+// Host-only fakes for executing candidate C++ control flow. Never uses real USB/PIDs.
+#include <cassert>
+#include <cerrno>
+#include <chrono>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <signal.h>
+#include <string>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <vector>
+
+static std::map<std::string, std::string> props;
+static std::map<std::string, std::string> links;
+static std::vector<int> closed;
+static std::vector<pid_t> killed;
+static std::vector<pid_t> waited;
+static std::deque<std::pair<pid_t,int>> wait_results;
+static std::deque<int> kill_errors;
+static std::string udc;
+static bool stall_ack = false;
+static bool fail_udc = false;
+static bool fail_stop = false;
+static bool pipe_error = false;
+static bool child_exists = false;
+static int storage_calls = 0;
+static int fake_mode = 0;
+static long long clock_ticks = 0;
+static int fork_result = 222;
+static int fork_calls = 0;
+static int child_start_calls = 0;
+static int child_exits = 0;
+static int next_fd = 10;
+static int poll_status_calls = 0;
+static std::string requested_generation;
+static bool rescue_on_sleep = false;
+static bool rescue_on_busy = false;
+static int properties_after_rescue = 0;
+
+struct FakeClock {
+    using time_point = std::chrono::steady_clock::time_point;
+    static time_point now() {
+        clock_ticks += 100;
+        return time_point(std::chrono::milliseconds(clock_ticks));
+    }
+};
+
+static int fake_close(int fd) { closed.push_back(fd); return 0; }
+static int fake_usleep(useconds_t) {
+    if (rescue_on_sleep) {
+        props["sys.usb.e3.rescue"] = "1";
+        rescue_on_sleep = false;
+    }
+    if (props["sys.usb.config"] == "mtp,adb" && child_exists) {
+        ++poll_status_calls;
+        if (fake_mode == 1) {
+            props["sys.usb.e3.mtp_start_status"] = "started";
+            props["sys.usb.ffs.mtp.ready"] = "1";
+            props["sys.usb.ffs.ready"] = "1";
+            props["init.svc.adbd"] = "running";
+            props["sys.usb.state"] = "mtp,adb";
+            udc = props["sys.usb.controller"];
+            links["f1"] = "/config/usb_gadget/g1/functions/ffs.adb";
+            links["f2"] = "/config/usb_gadget/g1/functions/ffs.mtp";
+        } else if (fake_mode == 2) {
+            props["sys.usb.e3.mtp_start_status"] = "descriptor_error";
+        } else if (fake_mode == 3) {
+            props["sys.usb.e3.mtp_start_status"] = "ep0_error";
+        } else if (fake_mode == 4) {
+            props["sys.usb.e3.mtp_start_status"] = "start_error";
+        } else if (fake_mode == 5) {
+            child_exists = false;
+        }
+    }
+    return 0;
+}
+static int fake_lstat(const char* path, struct stat* st) {
+    const std::string name = std::string(path).substr(std::string(path).rfind('/') + 1);
+    if (!links.count(name)) { errno = ENOENT; return -1; }
+    st->st_mode = S_IFLNK;
+    return 0;
+}
+static ssize_t fake_readlink(const char* path, char* target, size_t capacity) {
+    const std::string name = std::string(path).substr(std::string(path).rfind('/') + 1);
+    if (!links.count(name)) { errno = ENOENT; return -1; }
+    const std::string value = links[name];
+    const size_t size = value.size() < capacity ? value.size() : capacity;
+    memcpy(target, value.data(), size);
+    return static_cast<ssize_t>(size);
+}
+static pid_t fake_waitpid(pid_t pid, int* status, int flags) {
+    assert(pid > 0 && flags == WNOHANG);
+    waited.push_back(pid);
+    if (!wait_results.empty()) {
+        const auto value = wait_results.front();
+        wait_results.pop_front();
+        errno = value.second;
+        return value.first;
+    }
+    *status = 0;
+    if (!child_exists) { errno = ECHILD; return -1; }
+    return 0;
+}
+static int fake_kill(pid_t pid, int signal) {
+    assert(pid > 0 && signal == SIGKILL);
+    killed.push_back(pid);
+    if (!kill_errors.empty()) {
+        const int error = kill_errors.front();
+        kill_errors.pop_front();
+        if (error) { errno = error; return -1; }
+    }
+    if (fake_mode != 9)
+        child_exists = false;
+    return 0;
+}
+static int fake_pipe(int fds[2]) {
+    if (pipe_error) { errno = EMFILE; return -1; }
+    fds[0] = next_fd++;
+    fds[1] = next_fd++;
+    return 0;
+}
+static pid_t fake_fork() {
+    ++fork_calls;
+    if (fork_result > 0) child_exists = true;
+    return fork_result;
+}
+static void fake_exit(int code) { assert(code == 0); ++child_exits; throw 101; }
+static void fake_log(const char*, ...) {}
+#define LOGERR(...) fake_log(__VA_ARGS__)
+#define LOGINFO(...) fake_log(__VA_ARGS__)
+#define MTPE(...) fake_log(__VA_ARGS__)
+#define MTPD(...) fake_log(__VA_ARGS__)
+
+namespace android { namespace base {
+static std::string GetProperty(const std::string& name, const std::string& fallback) {
+    const auto it = props.find(name);
+    return it == props.end() ? fallback : it->second;
+}
+static bool ReadFileToString(const std::string& path, std::string* out) {
+    assert(path == "/config/usb_gadget/g1/UDC");
+    *out = udc + "\n";
+    return true;
+}
+static std::string Trim(const std::string& value) {
+    const auto start = value.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) return "";
+    return value.substr(start, value.find_last_not_of(" \t\r\n") - start + 1);
+}
+}}
+static int property_set(const char* name, const char* value) {
+    const std::string key(name), text(value);
+    if (props["sys.usb.e3.rescue"] == "1" &&
+        (key == "sys.usb.config" || key == "sys.usb.e3.teardown_gen"))
+        ++properties_after_rescue;
+    props[key] = text;
+    if (key == "sys.usb.e3.transition" && text == "busy" && rescue_on_busy)
+        props["sys.usb.e3.rescue"] = "1";
+    if (key == "sys.usb.e3.teardown_gen") requested_generation = text;
+    if (key == "sys.usb.config" && text == "none") {
+        if (!fail_udc) udc.clear();
+        if (!fail_stop) {
+            props["init.svc.adbd"] = "stopped";
+            props["init.svc.fastbootd"] = "stopped";
+        }
+        props["sys.usb.ffs.ready"] = "0";
+        props["sys.usb.ffs.mtp.ready"] = "0";
+        props["sys.usb.state"] = "none";
+        links.clear();
+    }
+    if (key == "sys.usb.e3.teardown_req" && text == "1" && !stall_ack) {
+        props["sys.usb.e3.teardown_ack"] = props["sys.usb.e3.teardown_gen"];
+        props["sys.usb.e3.teardown_req"] = "0";
+    }
+    if (key == "sys.usb.config" && text == "adb") {
+        props["init.svc.adbd"] = "running";
+        props["sys.usb.ffs.ready"] = "1";
+        props["sys.usb.state"] = "adb";
+        udc = props["sys.usb.controller"];
+        links["f1"] = "/config/usb_gadget/g1/functions/ffs.adb";
+    }
+    return 0;
+}
+namespace DataManager {
+static int enabled = 0;
+static int GetIntValue(const char*) { return 0; }
+static void SetValue(const char* name, int value) {
+    assert(std::string(name) == "tw_mtp_enabled");
+    enabled = value;
+}
+}
+class twrpMtp {
+public:
+    int mtp_read_pipe = -1;
+    explicit twrpMtp(int) {}
+    int start() { ++child_start_calls; return 0; }
+    pid_t forkserver(int mtppipe[2]);
+};
+class TWPartitionManager {
+public:
+    pid_t mtppid = 0;
+    int mtp_write_fd = -1;
+    void Add_All_MTP_Storage() { ++storage_calls; }
+    bool Enable_MTP();
+    bool Disable_MTP();
+};
+
+#define TW_HAS_MTP 1
+#define close fake_close
+#define usleep fake_usleep
+#define lstat fake_lstat
+#define readlink fake_readlink
+#define waitpid fake_waitpid
+#define kill fake_kill
+#define pipe fake_pipe
+#define fork fake_fork
+#define _exit fake_exit
+
+// @FORKSERVER@
+
+// @HELPER@
+
+bool TWPartitionManager::Enable_MTP() {
+// @ENABLE@
+    return false; // Original non-E3 branch is intentionally outside this stub.
+}
+bool TWPartitionManager::Disable_MTP() {
+// @DISABLE@
+    return false;
+}
+
+static void reset() {
+    props.clear(); links.clear(); closed.clear(); killed.clear(); waited.clear();
+    wait_results.clear(); kill_errors.clear(); udc.clear();
+    stall_ack = fail_udc = fail_stop = pipe_error = child_exists = false;
+    fake_mode = 0; storage_calls = 0; clock_ticks = 0; fork_result = 222;
+    fork_calls = child_start_calls = child_exits = poll_status_calls = 0; next_fd = 10;
+    DataManager::enabled = 0; requested_generation.clear();
+    rescue_on_sleep = rescue_on_busy = false; properties_after_rescue = 0;
+    props["sys.usb.e3.lifecycle"] = "1"; props["sys.usb.configfs"] = "1";
+    props["sys.usb.controller"] = "a800000.dwc3";
+    props["sys.usb.e3.teardown_req"] = "0";
+}
+
+static void run_tests() {
+    reset();
+    assert(e3_usb::RequestNone());
+    const auto first_gen = requested_generation;
+    assert(e3_usb::RequestNone());
+    assert(first_gen != requested_generation);
+
+    reset(); stall_ack = true;
+    assert(!e3_usb::RequestNone());
+    const auto pending_gen = requested_generation;
+    assert(!e3_usb::RequestNone());
+    assert(requested_generation == pending_gen);
+    assert(props["sys.usb.e3.teardown_req"] == "1");
+
+    reset(); fail_udc = true; udc = "still-bound";
+    assert(!e3_usb::RequestNone());
+    assert(props["sys.usb.e3.teardown_ack"] == requested_generation);
+
+    reset(); fail_stop = true; props["init.svc.adbd"] = "running";
+    assert(!e3_usb::RequestNone());
+
+    reset(); child_exists = true;
+    pid_t pid = 555; int fd = 7;
+    wait_results = {{-1,EINTR}, {0,0}, {-1,EINTR}, {555,0}};
+    assert(e3_usb::StopChild(pid, fd));
+    assert(pid == 0 && fd == -1 && killed == std::vector<pid_t>{555});
+    for (const auto exact : waited) assert(exact == 555);
+
+    reset(); child_exists = true; pid = 556; fd = 8;
+    kill_errors = {EINTR,0};
+    assert(e3_usb::StopChild(pid, fd));
+    assert(killed == (std::vector<pid_t>{556,556}));
+
+    reset(); child_exists = true; fake_mode = 9; pid = 557; fd = 9;
+    assert(!e3_usb::StopChild(pid, fd));
+    assert(pid == 557 && fd == -1 && killed == std::vector<pid_t>{557});
+
+    reset(); pid = 558; fd = 4;
+    assert(e3_usb::StopChild(pid, fd)); // ECHILD never signals a possibly reused PID.
+    assert(pid == 0 && killed.empty());
+
+    reset(); child_exists = true; pid = 559; fd = 4;
+    kill_errors = {EPERM};
+    assert(!e3_usb::StopChild(pid, fd));
+    assert(pid == 559);
+
+    reset(); twrpMtp raw(0); int fds[2] = {40,41};
+    fork_result = -1;
+    assert(raw.forkserver(fds) == 0);
+    assert(fork_calls == 1 && child_start_calls == 0 && child_exits == 0);
+    fork_result = 321;
+    assert(raw.forkserver(fds) == 321);
+    assert(child_start_calls == 0);
+    fork_result = 0;
+    try { raw.forkserver(fds); assert(false); } catch (int code) { assert(code == 101); }
+    assert(child_start_calls == 1 && child_exits == 1 && raw.mtp_read_pipe == 40);
+
+    reset(); TWPartitionManager manager;
+    fork_result = -1;
+    assert(!manager.Enable_MTP());
+    assert(manager.mtppid == 0 && manager.mtp_write_fd == -1 && DataManager::enabled == 0);
+    assert(closed == (std::vector<int>{10,11}));
+    assert(e3_usb::UsbReady(false));
+
+    reset(); manager = TWPartitionManager(); pipe_error = true;
+    assert(!manager.Enable_MTP());
+    assert(fork_calls == 0 && DataManager::enabled == 0 && e3_usb::UsbReady(false));
+
+    for (int mode : {2,3,4,5}) {
+        reset(); manager = TWPartitionManager(); fake_mode = mode;
+        assert(!manager.Enable_MTP());
+        assert(DataManager::enabled == 0 && manager.mtppid == 0 && manager.mtp_write_fd == -1);
+        assert(e3_usb::UsbReady(false));
+        assert(storage_calls == 0);
+    }
+
+    reset(); manager = TWPartitionManager(); fake_mode = 1;
+    assert(manager.Enable_MTP());
+    assert(DataManager::enabled == 1 && storage_calls == 1 && manager.mtppid == 222);
+    const int old_forks = fork_calls;
+    assert(manager.Enable_MTP());
+    assert(fork_calls == old_forks && storage_calls == 1);
+    assert(manager.Disable_MTP());
+    assert(DataManager::enabled == 0 && manager.mtppid == 0 && manager.mtp_write_fd == -1);
+    assert(e3_usb::UsbReady(false));
+    assert(manager.Disable_MTP());
+    assert(manager.Enable_MTP());
+    assert(DataManager::enabled == 1 && storage_calls == 2);
+    assert(props["sys.usb.e3.transition"] == "idle");
+
+    reset(); manager = TWPartitionManager(); props["sys.usb.e3.rescue"] = "1";
+    assert(!manager.Enable_MTP() && !manager.Disable_MTP());
+    assert(fork_calls == 0 && properties_after_rescue == 0 && requested_generation.empty());
+
+    reset(); manager = TWPartitionManager(); rescue_on_busy = true;
+    assert(!manager.Enable_MTP());
+    assert(props["sys.usb.e3.transition"] == "idle" && properties_after_rescue == 0);
+    assert(requested_generation.empty() && fork_calls == 0);
+
+    reset(); manager = TWPartitionManager(); rescue_on_sleep = true;
+    assert(!manager.Enable_MTP());
+    assert(props["sys.usb.e3.transition"] == "idle");
+    assert(DataManager::enabled == 0 && manager.mtppid == 0 && manager.mtp_write_fd == -1);
+    assert(properties_after_rescue == 0 && !killed.empty());
+    const auto cancelled_gen = requested_generation;
+    assert(!manager.Enable_MTP() && !manager.Disable_MTP());
+    assert(requested_generation == cancelled_gen && properties_after_rescue == 0);
+}
+int main() {
+    run_tests();
+    puts("host_cpp_cases passed; fake properties/endpoints/PIDs only");
+    return 0;
+}

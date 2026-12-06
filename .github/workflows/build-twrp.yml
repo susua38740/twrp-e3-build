@@ -123,7 +123,9 @@ jobs:
 
       - name: Verify MTP patcher and pin recovery source
         run: |
+          python3 "$GITHUB_WORKSPACE/tools/check_e3_gui_usb.py" --repo-root "$GITHUB_WORKSPACE"
           python3 "$GITHUB_WORKSPACE/tools/mtp_fix_implementation/tests/test_apply_recovery_patches.py"
+          python3 -m unittest discover -s "$GITHUB_WORKSPACE/tools/mtp_toggle_implementation/tests" -p 'test_*.py' -v
           recovery="$TWRP_DIR/bootable/recovery"
           if [ ! -d "$recovery/.git" ]; then
             echo "::error::bootable/recovery checkout not found"
@@ -134,6 +136,9 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tools/mtp_fix_implementation/apply_recovery_patches.py" --recovery-root "$recovery" --check --json
           python3 "$GITHUB_WORKSPACE/tools/mtp_fix_implementation/apply_recovery_patches.py" --recovery-root "$recovery" --apply --json
           python3 "$GITHUB_WORKSPACE/tools/mtp_fix_implementation/apply_recovery_patches.py" --recovery-root "$recovery" --check --json
+          python3 "$GITHUB_WORKSPACE/tools/mtp_toggle_implementation/apply_recovery_patches.py" --recovery-root "$recovery" --check --json
+          python3 "$GITHUB_WORKSPACE/tools/mtp_toggle_implementation/apply_recovery_patches.py" --recovery-root "$recovery" --apply --json
+          python3 "$GITHUB_WORKSPACE/tools/mtp_toggle_implementation/apply_recovery_patches.py" --recovery-root "$recovery" --check --json
 
       - name: Place device tree
         run: |

@@ -1,0 +1,71 @@
+{
+  "revision": "5c3d206a5eeb3d446bcda8248a405a4b278bab5c",
+  "files": {
+    "etc/init.rc": {
+      "git_blob_sha1": "5c13ef74bc3212be8b2f2dd17bba57044ab7d84a",
+      "sha256": "d6eb97edb36a2af18b9243df3cce976745ad0a35c0e8edd1072fb29ca1eb07a8",
+      "bytes": 7231,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/etc/init.rc"
+    },
+    "partitionmanager.cpp": {
+      "git_blob_sha1": "2766b4c07ad77d364069af7afcd18d537fab238d",
+      "sha256": "755538163751ee7e0c5a614e6016de0bf456a2f8f4f011c4089cf20f14e250d9",
+      "bytes": 127169,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/partitionmanager.cpp"
+    },
+    "mtp/ffs/mtp_MtpServer.cpp": {
+      "git_blob_sha1": "ce890d15d753fc456c877232fd6906f84d97dff5",
+      "sha256": "2043a06af5d02961504074a788fe59d002e0de5cb934440b5393f997f5d474b9",
+      "bytes": 6523,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/mtp_MtpServer.cpp"
+    },
+    "mtp/ffs/twrpMtp.cpp": {
+      "git_blob_sha1": "d636580702c8165e0ad0eb5666794f4665584169",
+      "sha256": "b1b60157d5440b2f803a1f69f5e160b3d62796f7a175b7e1fa9d8a71bb90d840",
+      "bytes": 3188,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/twrpMtp.cpp"
+    },
+    "mtp/ffs/MtpDescriptors.cpp": {
+      "git_blob_sha1": "54306a9978d680f199aa9604bdf4dc70cded8769",
+      "sha256": "d12ea8c85b9c815dad1372b7af365840d47a69b853269b0ef326f55993dd1121",
+      "bytes": 7581,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpDescriptors.cpp"
+    },
+    "mtp/ffs/MtpFfsHandle.cpp": {
+      "git_blob_sha1": "a46cf1f2d77cf1ec00de1e05ba7929008f3502ad",
+      "sha256": "45b983e4e96efbec21177881ce678bb70a35cf72f4b96a3fb448c8f2ebe4e1f7",
+      "bytes": 19388,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpFfsHandle.cpp"
+    },
+    "mtp/ffs/MtpServer.cpp": {
+      "git_blob_sha1": "2a9e305769d57e055b6a92be1b84128ec25d4dae",
+      "sha256": "08d16772b9463923e196a7a6fd73fe41aff2f75bc286bf66b32c16783057f141",
+      "bytes": 45815,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpServer.cpp"
+    },
+    "mtp/ffs/MtpFfsHandle.h": {
+      "git_blob_sha1": "8c3725ec3071f8735a1c08770fa11ea8eaf53dd7",
+      "sha256": "c26c36b10b99ed189c8f985ccfd630e332f063cc669076da01a2dab707c010d2",
+      "bytes": 3550,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpFfsHandle.h"
+    },
+    "mtp/ffs/MtpFfsCompatHandle.h": {
+      "git_blob_sha1": "6f47e60cb3a07d48adb29e2abee12b4c4d5c1696",
+      "sha256": "aab8f4f3bdda841194d1e0d29cfbe52e33994ce770f7d1edb0393df67aa19967",
+      "bytes": 1497,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpFfsCompatHandle.h"
+    },
+    "mtp/ffs/MtpFfsCompatHandle.cpp": {
+      "git_blob_sha1": "4027d601ca1175d11bd41585a0d381a367792bcf",
+      "sha256": "72e2f6e07ec5af9220ae038bc2d2c9b990af225eac8bcdfae9505ca617c29e5e",
+      "bytes": 9357,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpFfsCompatHandle.cpp"
+    },
+    "mtp/ffs/MtpDevHandle.cpp": {
+      "git_blob_sha1": "e22ba55b2f7004a2aa660aaf0753a72fdcc3329f",
+      "sha256": "eb96b18208bc0e34a7b19d4a2c48a92e05e7d50b12ed0d18d4742ea79f516249",
+      "bytes": 1953,
+      "url": "https://raw.githubusercontent.com/TeamWin/android_bootable_recovery/5c3d206a5eeb3d446bcda8248a405a4b278bab5c/mtp/ffs/MtpDevHandle.cpp"
+    }
+  }
+}
